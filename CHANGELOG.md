@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2a2](https://github.com/OpenVoiceOS/ovos-pydantic-models/tree/0.3.2a2) (2026-12-04)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-pydantic-models/compare/0.3.2a1...0.3.2a2)
+
+**Merged pull requests:**
+
+- docs\(ocp\): the seek message carries seekValue or seconds [\#43](https://github.com/OpenVoiceOS/ovos-pydantic-models/pull/43) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.2a1](https://github.com/OpenVoiceOS/ovos-pydantic-models/tree/0.3.2a1) (2026-09-11)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-pydantic-models/compare/0.3.1a1...0.3.2a1)
