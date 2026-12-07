@@ -99,14 +99,15 @@ class AudioServiceStopMessage(OpenVoiceOSMessage):
 
 class AudioPlayingTrackData(BaseModel):
     """Notification payload identifying the track that just started playing."""
-    track: str = Field(..., description="The URI of the track that is about to start playing.")
+    track: str = Field(..., description="The title or the URI of the track that starts: the value the audio backend reports, with no fixed form.")
 
 
 class AudioPlayingTrackMessage(OpenVoiceOSMessage):
     """Broadcast that a new audio track has started playing.
 
-    Emitted by `ovos-audio` each time the active backend advances to a new
-    URI. Useful for skills and GUI that display now-playing information.
+    Emitted by `ovos-audio` each time the active backend starts a track.
+    `track` is free-form text for display: some backends report a title,
+    others the URI.
     """
     message_type: str = "mycroft.audio.playing_track"
     data: AudioPlayingTrackData
