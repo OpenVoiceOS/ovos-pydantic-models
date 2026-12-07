@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.2a3](https://github.com/OpenVoiceOS/ovos-pydantic-models/tree/0.3.2a3) (2026-12-07)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-pydantic-models/compare/0.3.2a2...0.3.2a3)
+
+**Merged pull requests:**
+
+- docs: the track of mycroft.audio.playing\_track is a title or a URI [\#47](https://github.com/OpenVoiceOS/ovos-pydantic-models/pull/47) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.2a2](https://github.com/OpenVoiceOS/ovos-pydantic-models/tree/0.3.2a2) (2026-12-04)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-pydantic-models/compare/0.3.2a1...0.3.2a2)
