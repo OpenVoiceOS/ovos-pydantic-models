@@ -22,7 +22,8 @@ jobs:
       publish_pypi: true
 
   notify:
-    if: github.event.pull_request.merged == true || github.event_name == 'workflow_dispatch'
+    # publish_alpha also succeeds when it publishes nothing; then its version is empty
+    if: needs.publish_alpha.outputs.version != ''
     needs: publish_alpha
     uses: OpenVoiceOS/gh-automations/.github/workflows/notify-matrix.yml@dev
     with:
