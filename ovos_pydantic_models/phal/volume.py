@@ -86,8 +86,8 @@ class MycroftVolumeSetMessage(OpenVoiceOSMessage):
     """Set the system volume to an absolute level, as a 0.0–1.0 fraction.
 
     Emitted by the volume skill in response to 'set volume to 50%' commands,
-    with `percent` 0.5. If `play_sound` is True the PHAL volume plugin plays a brief chime after
-    adjusting to confirm the new level.
+    with `percent` 0.5. If `play_sound` is True the PHAL volume plugin plays a
+    brief chime after adjusting to confirm the new level.
     """
     message_type: str = "mycroft.volume.set"
     data: MycroftVolumeSetData

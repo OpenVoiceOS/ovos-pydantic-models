@@ -4,7 +4,7 @@ import unittest
 
 from pydantic import ValidationError
 
-from ovos_pydantic_models import (
+from ovos_pydantic_models.phal.volume import (
     MycroftVolumeGetResponseMessage, MycroftVolumeSetGuiMessage,
     MycroftVolumeSetMessage)
 
