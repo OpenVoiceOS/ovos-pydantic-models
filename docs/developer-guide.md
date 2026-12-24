@@ -1,373 +1,111 @@
-# Developer Guide: Using ovos-pydantic-models
+# Use the models
 
-`ovos-pydantic-models` provides typed Pydantic v2 models for every message that flows over the OVOS MessageBus. This guide explains when and how to use it in skills, plugins, and core components.
+<!-- agent-hint
+covers: construction, bus-client bridge, received frames, dynamic types, limits of validation
+source: ovos_pydantic_models/message.py, ovos_pydantic_models/intents/converse.py, test/unittests/test_message_base.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/message-base.md
+-->
 
----
+This page shows how to build a message, send it, validate a received message and test your code.
 
-## Why use this library?
+## Build a message
 
-The raw OVOS MessageBus API uses `ovos_bus_client.message.Message`, a dict wrapper with no type checking:
-
-```python
-# Untyped: a typo silently produces a wrong message
-msg = Message("speak", {"utterence": "hello"})  # typo in key, no error
-```
-
-With pydantic models:
-
-```python
-from ovos_pydantic_models import SpeakMessage, SpeakData
-
-# Validated at construction: a typo raises ValidationError immediately
-msg = SpeakMessage(data=SpeakData(utterance="hello"))
-```
-
-Benefits:
-- **Catch errors early**: wrong field names and wrong types raise `ValidationError` at construction, not silently at runtime.
-- **IDE autocomplete**: field names and types are known.
-- **Self-documenting**: the model is the schema.
-- **Serialization roundtrip**: `model_dump()` and `model_validate()` come for free.
-- **Test fixtures**: build expected messages with validation instead of plain dicts.
-
----
-
-## Installation
-
-```bash
-pip install ovos-pydantic-models
-```
-
-No OVOS runtime is required. This is a pure Pydantic v2 library.
-
----
-
-## Basic usage
-
-### Building a message
+Each message has a class. Many classes also have a data class for the payload.
 
 ```python
-from ovos_pydantic_models import SpeakMessage, SpeakData
+from ovos_pydantic_models import SpeakData, SpeakMessage
 
-msg = SpeakMessage(data=SpeakData(utterance="Hello, world!", expect_response=False))
-print(msg.message_type)  # "speak"
-print(msg.data.utterance)  # "Hello, world!"
+msg = SpeakMessage(data=SpeakData(utterance="It is 3 pm."))
+print(msg.message_type)   # speak
+payload = msg.model_dump(mode="json", exclude_none=True)
 ```
 
-### Serialization
+`payload` has the keys `message_type`, `data` and `context`. `exclude_none=True` leaves out the fields that have no value.
 
-```python
-d = msg.model_dump()
-# {"message_type": "speak", "data": {"utterance": "Hello, world!", ...}, "context": {...}}
+## Send and receive with ovos-bus-client
 
-restored = SpeakMessage.model_validate(d)
-assert restored.data.utterance == "Hello, world!"
-```
-
-### Validation at construction
-
-```python
-from pydantic import ValidationError
-from ovos_pydantic_models import RecognizerLoopUtteranceMessage, RecognizerLoopUtteranceData
-
-try:
-    # Missing required `utterances` field
-    msg = RecognizerLoopUtteranceMessage(data=RecognizerLoopUtteranceData(lang="en-us"))
-except ValidationError as e:
-    print(e)  # "utterances: Field required"
-```
-
----
-
-## Bridge to ovos-bus-client
-
-`ovos_bus_client.message.Message` and `OpenVoiceOSMessage` share the same three-field structure. Convert between them with two functions:
+`ovos-bus-client` is not a dependency of this package. Install it with `uv pip install ovos-bus-client`. These two functions convert between its `Message` and a model.
 
 ```python
 from ovos_bus_client.message import Message
-from ovos_pydantic_models.message import OpenVoiceOSMessage
+from ovos_pydantic_models import OpenVoiceOSMessage
 
+def to_bus(msg: OpenVoiceOSMessage) -> Message:
+    frame = msg.model_dump(mode="json", exclude_none=True)
+    return Message(frame["message_type"], frame.get("data", {}), frame["context"])
 
-def to_bus_message(pydantic_msg: OpenVoiceOSMessage) -> Message:
-    d = pydantic_msg.model_dump()
-    return Message(d["message_type"], d["data"], d["context"])
-
-
-def from_bus_message(bus_msg: Message, model: type[OpenVoiceOSMessage]) -> OpenVoiceOSMessage:
+def from_bus(message: Message, model: type[OpenVoiceOSMessage]) -> OpenVoiceOSMessage:
     return model.model_validate({
-        "message_type": bus_msg.msg_type,
-        "data": bus_msg.data,
-        "context": bus_msg.context,
+        "message_type": message.msg_type,
+        "data": message.data,
+        "context": message.context,
     })
 ```
 
----
+In a skill or a plugin, `self.bus.emit(to_bus(msg))` sends the message. In a bus handler, `from_bus(message, SpeakMessage)` gives a typed object.
 
-## Use in Skills
+## The `type` key of a frame
 
-### Emitting typed messages
+A frame on the bus names its topic with the key `type`. Only the base class `OpenVoiceOSMessage` reads that key and writes it with `model_dump(by_alias=True)`. Each subclass declares `message_type` again, without the alias. Thus:
 
-Use pydantic models to construct outgoing messages. Convert to bus format before emitting:
+- A subclass with a fixed topic ignores the key `type`. It keeps its default topic.
+- A subclass with a dynamic topic rejects a frame that has only the key `type`.
 
-```python
-from ovos_workshop.skills import OVOSSkill
-from ovos_pydantic_models import SpeakMessage, SpeakData
+Give the subclass the key `message_type`, as `from_bus` does.
 
-class MySkill(OVOSSkill):
-    def handle_hello(self, message):
-        typed = SpeakMessage(data=SpeakData(utterance="Hello!"))
-        self.bus.emit(to_bus_message(typed))
-```
+## Topics that contain a skill ID
 
-Or just use pydantic for validation and build the Message directly:
+Some topics contain a skill ID or an intent name. The class has no default for `message_type`, so you supply it.
 
 ```python
-# Validate first, then emit in the usual way
-SpeakData(utterance="Hello!")  # raises if invalid
-self.speak("Hello!")           # normal skill API
-```
+from ovos_pydantic_models import SkillConversePingData, SkillConversePingMessage
 
-### Parsing received messages
-
-When handling a bus event, parse into a typed model for safe field access:
-
-```python
-from ovos_pydantic_models import RecognizerLoopUtteranceMessage
-
-def handle_utterance(self, message):
-    typed = from_bus_message(message, RecognizerLoopUtteranceMessage)
-    utterances = typed.data.utterances  # list[str], validated
-    lang = typed.data.lang              # str, validated
-```
-
-### Scheduling typed events
-
-```python
-from ovos_pydantic_models.core.scheduler import SchedulerScheduleEventData
-import time
-
-# Validate the schedule payload before sending
-payload = SchedulerScheduleEventData(
-    event="my_reminder",
-    time=time.time() + 60,
-    data={"text": "your reminder"},
-)
-self.schedule_event(self._handle_reminder, 60, name="my_reminder")
-```
-
----
-
-## Use in PHAL Plugins
-
-PHAL plugins send and receive bus messages for hardware control. Models document the contract:
-
-```python
-from ovos_pydantic_models.phal.brightness import (
-    PhalBrightnessControlSetData,
-    PhalBrightnessControlSetMessage,
-    PhalBrightnessControlGetMessage,
-    PhalBrightnessControlGetResponseData,
-)
-
-class BrightnessPlugin(PHALPlugin):
-    def initialize(self):
-        self.bus.on("phal.brightness.control.set", self.handle_set)
-
-    def handle_set(self, message):
-        typed = from_bus_message(message, PhalBrightnessControlSetMessage)
-        self.set_brightness(typed.data.brightness)
-
-    def report_brightness(self, level: int):
-        response = PhalBrightnessControlGetResponseData(brightness=level)
-        self.bus.emit(Message(
-            "phal.brightness.control.get.response",
-            response.model_dump(),
-        ))
-```
-
----
-
-## Use in Audio/Video Plugins
-
-Audio service plugins handle `mycroft.audio.service.*` and `ovos.audio.service.*` messages:
-
-```python
-from ovos_pydantic_models import AudioServicePlayMessage
-
-def handle_play(self, message):
-    typed = from_bus_message(message, AudioServicePlayMessage)
-    tracks = typed.data.tracks      # List[str | tuple]
-    repeat = typed.data.repeat      # bool
-    utterance = typed.data.utterance  # Optional[str]
-```
-
-The `ovos.audio.service.*` namespace uses identical data structures:
-
-```python
-from ovos_pydantic_models import OvosAudioServicePlayMessage
-# Same data schema as AudioServicePlayMessage, different message_type
-```
-
----
-
-## Use in STT/TTS Plugins
-
-OPM query messages document the plugin query protocol:
-
-```python
-from ovos_pydantic_models import (
-    OpmTtsQueryMessage, OpmTtsQueryReplyData, OpmTtsQueryResponseMessage,
-    OpmSttQueryMessage, OpmSttQueryReplyData, OpmSttQueryResponseMessage,
-)
-
-def handle_tts_query(self, message):
-    typed = from_bus_message(message, OpmTtsQueryMessage)
-    # respond with capabilities
-    reply_data = OpmTtsQueryReplyData(
-        plugin_name="my-tts-plugin",
-        langs=["en-us", "de-de"],
-        voices=[{"name": "alice", "lang": "en-us"}],
-    )
-    self.bus.emit(Message(
-        "ovos.plugin.tts.query.response",
-        reply_data.model_dump(),
-        message.context,
-    ))
-```
-
----
-
-## Use in OCP Skills
-
-OCP skills receive query messages and emit results:
-
-```python
-from ovos_pydantic_models import (
-    OvosCommonPlayQueryMessage,
-    OvosCommonPlayQueryResponseData, OvosCommonPlayQueryResponseMessage,
-    MediaEntry, PlaybackType,
-)
-
-def handle_ocp_query(self, message):
-    typed = from_bus_message(message, OvosCommonPlayQueryMessage)
-    phrase = typed.data.phrase
-
-    result = MediaEntry(
-        uri="https://example.com/song.mp3",
-        title="My Song",
-        playback=PlaybackType.AUDIO,
-    )
-
-    response = OvosCommonPlayQueryResponseMessage(
-        data=OvosCommonPlayQueryResponseData(
-            phrase=phrase,
-            skill_id=self.skill_id,
-            skill_name=self.name,
-            thumbnail=self.icon,
-            results=[result],
-            searching=False,
-        )
-    )
-    self.bus.emit(to_bus_message(response))
-```
-
----
-
-## Use in Tests (ovoscope / pytest)
-
-### Typed source messages
-
-```python
-from ovos_bus_client.session import Session
-from ovos_pydantic_models import RecognizerLoopUtteranceMessage, RecognizerLoopUtteranceData
-
-utterance = to_bus_message(
-    RecognizerLoopUtteranceMessage(
-        data=RecognizerLoopUtteranceData(utterances=["what time is it"], lang="en-us")
-    )
-)
-session = Session("test-123")
-utterance.context["session"] = session.serialize()
-utterance.context["source"] = "A"
-utterance.context["destination"] = "B"
-```
-
-### Typed expected messages
-
-```python
-from ovos_pydantic_models import SpeakMessage, SpeakData
-
-expected_speak = to_bus_message(
-    SpeakMessage(data=SpeakData(utterance="It is 3pm."))
+msg = SkillConversePingMessage(
+    message_type="my-skill.converse.ping",
+    data=SkillConversePingData(skill_id="my-skill", utterances=["hello"], lang="en-us"),
 )
 ```
 
-### Typed assertions on received messages
+[All messages](messages.md) marks these classes with `(dynamic)`.
+
+## What validation checks
+
+Validation checks that each required field is present. It checks that Pydantic can convert the value of each declared field to the field type. A failed check raises `ValidationError`.
 
 ```python
-speak_msgs = [m for m in messages if m.msg_type == "speak"]
-typed_speak = from_bus_message(speak_msgs[0], SpeakMessage)
-assert "3pm" in typed_speak.data.utterance
-assert typed_speak.data.expect_response is False
+from pydantic import ValidationError
+from ovos_pydantic_models import RecognizerLoopUtteranceData
+
+try:
+    RecognizerLoopUtteranceData(lang="en-us")
+except ValidationError as error:
+    print(error.errors()[0]["loc"])   # ('utterances',)
 ```
 
-### Reusable helpers
+Validation does not check these things:
+
+- **The topic.** `message_type` is a plain string. A class accepts a topic that is not its own. Compare `msg.message_type` yourself.
+- **Unknown keys.** Most data classes ignore a key that they do not declare. `SpeakData` drops a `lang` key, and it drops a misspelled optional field, without an error. [All messages](messages.md) shows the classes that keep other keys.
+- **The session.** `Session` drops unknown keys. It also fills each missing field with its default. A round trip through a model can thus change the session of a message.
+
+## One class name, two modules
+
+Some class names exist in two modules with different fields. The top-level import gives only one of them. Read [Shared names](messages.md#shared-names) before you import such a class.
+
+## Use in tests
+
+Validate each message that your code puts on the bus. This finds a missing field or a wrong type. Use `from_bus` on the captured message, then assert the values.
 
 ```python
-def assert_speak(msg, expected_text=None):
-    typed = from_bus_message(msg, SpeakMessage)  # raises if not a valid speak
-    if expected_text:
-        assert typed.data.utterance == expected_text
-    return typed
+from ovos_pydantic_models import SpeakMessage
 
-def make_utterance(text: str, lang="en-us", session=None):
-    msg = to_bus_message(RecognizerLoopUtteranceMessage(
-        data=RecognizerLoopUtteranceData(utterances=[text], lang=lang)
-    ))
-    if session:
-        msg.context["session"] = session.serialize()
-    return msg
-```
-
----
-
-## Configuration Messages
-
-Use configuration models when writing PHAL plugins or components that patch config:
-
-```python
-from ovos_pydantic_models.core.configuration import ConfigurationPatchData, ConfigurationPatchMessage
-
-patch = ConfigurationPatchMessage(
-    data=ConfigurationPatchData(config={"lang": "de-de"})
-)
-self.bus.emit(to_bus_message(patch))
+def assert_speak(frame: dict, text: str) -> None:
+    speak = SpeakMessage.model_validate(frame)
+    assert frame["message_type"] == "speak"
+    assert speak.data.utterance == text
 ```
 
 ---
-
-## When NOT to use pydantic models
-
-- **Ephemeral fire-and-forget messages with no data**: use `self.bus.emit(Message("my.event"))`. There is no benefit to wrapping a no-data message.
-- **Skills using the OVOSSkill API directly**: `self.speak()` and `self.ask_yesno()` already produce the right messages. Use models only when you need lower-level control or test assertions.
-- **Skill settings**: managed by the `ovos-workshop` settings system. Do not build settings messages by hand.
-
----
-
-## Message type index
-
-See individual doc files for per-subsystem references:
-
-| Subsystem | File |
-|---|---|
-| Base message / context / session | `docs/message-base.md` |
-| Listener (STT, wake word, mic) | `docs/listener.md` |
-| Audio / TTS | `docs/audio.md` |
-| Intent pipeline (converse, fallback, stop) | `docs/intent-pipeline.md` |
-
-| Subsystem | File |
-|---|---|
-| OCP (Common Play) | `docs/ocp.md` |
-| Skill manager / installer | `docs/skill-manager.md` |
-
----
-[Home](index.md) · [Message base and session →](message-base.md)
+[← Index](index.md) · [Home](index.md) · [Base models and session →](message-base.md)
