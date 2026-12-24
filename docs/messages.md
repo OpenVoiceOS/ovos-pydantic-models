@@ -14,6 +14,7 @@ This page lists each message class, each enum and each name that occurs twice. `
 
 - **Message type** is the topic on the bus. `(dynamic)` shows that you supply the topic when you build the message.
 - **Required data** and **Optional data** are the fields of `data`. `free dictionary` shows that the model does not check the keys.
+- The tables do not show a rule that needs one field of a group. `mycroft.audio.queue` needs `uri`, `filename` or `binary_data`. `mycroft.audio.play_sound` needs `uri` or `binary_data`. `ovos.common_play.seek` needs `seekValue` or `seconds`.
 - `other keys` shows that the data model keeps keys that it does not declare.
 - **Top level** shows whether `from ovos_pydantic_models import <Class>` gives this class.
 

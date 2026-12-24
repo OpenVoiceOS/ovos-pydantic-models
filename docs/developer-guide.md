@@ -72,7 +72,7 @@ msg = SkillConversePingMessage(
 
 ## What validation checks
 
-Validation checks that each required field is present. It checks that Pydantic can convert the value of each declared field to the field type. A failed check raises `ValidationError`.
+Validation checks that each required field is present. It checks that Pydantic can convert the value of each declared field to the field type. Some models also limit a number to a range, need at least one entry in a list, or need one field of a group. For example, `OvosCommonPlaySeekData` needs `seekValue` or `seconds`. A failed check raises `ValidationError`.
 
 ```python
 from pydantic import ValidationError
@@ -98,12 +98,15 @@ Some class names exist in two modules with different fields. The top-level impor
 
 Validate each message that your code puts on the bus. This finds a missing field or a wrong type. Use `from_bus` on the captured message, then assert the values.
 
+In this example, `from_bus` is the function from [Send and receive with ovos-bus-client](#send-and-receive-with-ovos-bus-client).
+
 ```python
+from ovos_bus_client.message import Message
 from ovos_pydantic_models import SpeakMessage
 
-def assert_speak(frame: dict, text: str) -> None:
-    speak = SpeakMessage.model_validate(frame)
-    assert frame["message_type"] == "speak"
+def assert_speak(message: Message, text: str) -> None:
+    assert message.msg_type == "speak"
+    speak = from_bus(message, SpeakMessage)
     assert speak.data.utterance == text
 ```
 

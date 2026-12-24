@@ -32,7 +32,7 @@ python3 docs/check_examples.py --write    # rewrite the generated tables
 
 `.github/workflows/docs_site.yml` builds the catalog with `python tools/generate_site.py site` and deploys it to GitHub Pages.
 
-Other workflows: `license_tests.yml`, `pipaudit.yml`, `repo_health.yml`, `release_preview.yml`, `release_workflow.yml`, `publish_stable.yml`.
+Other workflows: `conventional-label.yaml`, `license_tests.yml`, `pipaudit.yml`, `repo_health.yml`, `release_preview.yml`, `release_workflow.yml`, `publish_stable.yml`.
 
 ## Rules
 
@@ -46,4 +46,4 @@ Other workflows: `license_tests.yml`, `pipaudit.yml`, `repo_health.yml`, `releas
 - Only `OpenVoiceOSMessage` reads the frame key `type`. A subclass that declares `message_type` again has no alias.
 - A class name can exist in two modules. Read `docs/messages.md` before you add an export.
 - `tools/generate_site.py` skips each `__init__` module and each repeated class name, so the catalog does not have those classes.
-- The enums in `skills/ocp.py` are strings. `ovos_utils.ocp` uses integers for the enums with the same names.
+- The enums in `skills/ocp.py` are strings, except `MatchConfidence`, which holds floats from 0.0 to 1.0. `ovos_utils.ocp` uses integers for the enums with the same names.
