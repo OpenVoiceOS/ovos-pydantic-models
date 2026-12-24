@@ -21,7 +21,7 @@ class MycroftVolumeGetMessage(OpenVoiceOSMessage):
 
 class MycroftVolumeGetReplyData(BaseModel):
     """Current volume level and mute state from the PHAL volume plugin."""
-    percent: int = Field(..., description="Current volume percentage (0-100).")
+    percent: float = Field(..., description="Current volume as a fraction (0.0-1.0).")
     muted: bool = Field(..., description="True if the volume is currently muted, False otherwise.")
 
 
@@ -77,17 +77,17 @@ class MycroftVolumeDecreaseMessage(OpenVoiceOSMessage):
 
 
 class MycroftVolumeSetData(BaseModel):
-    """Payload for setting an absolute volume as an integer percentage."""
-    percent: Optional[int] = Field(None, ge=0, le=100, description="Volume percentage to set (0-100).")
+    """Payload for setting an absolute volume as a 0.0–1.0 fraction."""
+    percent: Optional[float] = Field(None, ge=0.0, le=1.0, description="Volume to set, as a fraction (0.0-1.0).")
     play_sound: bool = Field(False, description="Whether to play a sound when setting the volume.")
 
 
 class MycroftVolumeSetMessage(OpenVoiceOSMessage):
-    """Set the system volume to an absolute integer percentage (0–100).
+    """Set the system volume to an absolute level, as a 0.0–1.0 fraction.
 
-    Emitted by the volume skill in response to 'set volume to 50%' commands.
-    If `play_sound` is True the PHAL volume plugin plays a brief chime after
-    adjusting to confirm the new level.
+    Emitted by the volume skill in response to 'set volume to 50%' commands,
+    with `percent` 0.5. If `play_sound` is True the PHAL volume plugin plays a
+    brief chime after adjusting to confirm the new level.
     """
     message_type: str = "mycroft.volume.set"
     data: MycroftVolumeSetData
@@ -128,7 +128,7 @@ class MycroftVolumeMuteToggleMessage(OpenVoiceOSMessage):
 
 class MycroftVolumeSetGuiData(BaseModel):
     """Payload for a GUI-initiated volume change."""
-    percent: int = Field(..., ge=0, le=100, description="Target volume level (0–100).")
+    percent: float = Field(..., ge=0.0, le=1.0, description="Target volume level, as a fraction (0.0-1.0).")
 
 
 class MycroftVolumeSetGuiMessage(OpenVoiceOSMessage):
