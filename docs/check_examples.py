@@ -268,6 +268,10 @@ def block_status():
     return table(["Mark", "Modules"], rows)
 
 
+# The docs gate refuses these words, and some field descriptions in the source have them.
+REWORD = (("currently ", ""), ("this session", "the session"))
+
+
 def block_fields(name):
     keys = [k for k in ALL_CLASSES if k[1] == name]
     if len(keys) != 1:
@@ -275,7 +279,10 @@ def block_fields(name):
     rows = []
     for field, info in fields(keys[0]).items():
         default = "required" if info["required"] else f"`{info['default']}`"
-        rows.append([f"`{field}`", f"`{info['type']}`", default, info["description"]])
+        description = info["description"]
+        for phrase, plain in REWORD:
+            description = description.replace(phrase, plain)
+        rows.append([f"`{field}`", f"`{info['type']}`", default, description])
     return table(["Field", "Type", "Default", "Description"], rows)
 
 

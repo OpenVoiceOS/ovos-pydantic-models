@@ -62,10 +62,10 @@ The state of one conversation, in `context.session`. It drops keys that it does 
 | `system_unit` | `str` | `'metric'` | Preferred system of measurement ('metric' or 'imperial'). |
 | `time_format` | `str` | `'full'` | Preferred time format ('full' or '12hour'/'24hour'). |
 | `date_format` | `str` | `'DMY'` | Preferred date format ('DMY', 'MDY', 'YMD'). |
-| `is_speaking` | `bool` | `False` | True if the device is currently speaking. |
-| `is_recording` | `bool` | `False` | True if the device is currently recording audio. |
-| `blacklisted_intents` | `List[str]` | `[]` | List of intent names that are blacklisted for this session. |
-| `blacklisted_skills` | `List[str]` | `[]` | List of skill IDs that are blacklisted for this session. |
+| `is_speaking` | `bool` | `False` | True if the device is speaking. |
+| `is_recording` | `bool` | `False` | True if the device is recording audio. |
+| `blacklisted_intents` | `List[str]` | `[]` | List of intent names that are blacklisted for the session. |
+| `blacklisted_skills` | `List[str]` | `[]` | List of skill IDs that are blacklisted for the session. |
 | `touch_time` | `int` | `int(time.time())` | Timestamp of the last interaction with the session. |
 | `secondary_langs` | `Optional[List[str]]` | `None` | Additional BCP-47 tags the session also understands. |
 | `output_lang` | `Optional[str]` | `None` | BCP-47 tag the response is rendered in. |
@@ -78,19 +78,19 @@ The state of one conversation, in `context.session`. It drops keys that it does 
 | `response_mode` | `Optional[ResponseMode]` | `None` | The skill awaiting a raw utterance, if any. |
 | `fallback_handlers` | `Optional[List[str]]` | `None` | Skill IDs registered as fallback handlers. |
 | `persona_id` | `Optional[str]` | `None` | Persona the session routes conversational queries to. |
-| `blacklisted_pipelines` | `Optional[List[str]]` | `None` | Pipeline matcher references barred from this session. |
-| `audio_transformers` | `Optional[List[str]]` | `None` | Audio transformer plugins active in this session. |
-| `utterance_transformers` | `Optional[List[str]]` | `None` | Utterance transformer plugins active in this session. |
-| `metadata_transformers` | `Optional[List[str]]` | `None` | Metadata transformer plugins active in this session. |
-| `intent_transformers` | `Optional[List[str]]` | `None` | Intent transformer plugins active in this session. |
-| `dialog_transformers` | `Optional[List[str]]` | `None` | Dialog transformer plugins active in this session. |
-| `tts_transformers` | `Optional[List[str]]` | `None` | TTS transformer plugins active in this session. |
-| `blacklisted_audio_transformers` | `Optional[List[str]]` | `None` | Audio transformers barred from this session. |
-| `blacklisted_utterance_transformers` | `Optional[List[str]]` | `None` | Utterance transformers barred from this session. |
-| `blacklisted_metadata_transformers` | `Optional[List[str]]` | `None` | Metadata transformers barred from this session. |
-| `blacklisted_intent_transformers` | `Optional[List[str]]` | `None` | Intent transformers barred from this session. |
-| `blacklisted_dialog_transformers` | `Optional[List[str]]` | `None` | Dialog transformers barred from this session. |
-| `blacklisted_tts_transformers` | `Optional[List[str]]` | `None` | TTS transformers barred from this session. |
+| `blacklisted_pipelines` | `Optional[List[str]]` | `None` | Pipeline matcher references barred from the session. |
+| `audio_transformers` | `Optional[List[str]]` | `None` | Audio transformer plugins active in the session. |
+| `utterance_transformers` | `Optional[List[str]]` | `None` | Utterance transformer plugins active in the session. |
+| `metadata_transformers` | `Optional[List[str]]` | `None` | Metadata transformer plugins active in the session. |
+| `intent_transformers` | `Optional[List[str]]` | `None` | Intent transformer plugins active in the session. |
+| `dialog_transformers` | `Optional[List[str]]` | `None` | Dialog transformer plugins active in the session. |
+| `tts_transformers` | `Optional[List[str]]` | `None` | TTS transformer plugins active in the session. |
+| `blacklisted_audio_transformers` | `Optional[List[str]]` | `None` | Audio transformers barred from the session. |
+| `blacklisted_utterance_transformers` | `Optional[List[str]]` | `None` | Utterance transformers barred from the session. |
+| `blacklisted_metadata_transformers` | `Optional[List[str]]` | `None` | Metadata transformers barred from the session. |
+| `blacklisted_intent_transformers` | `Optional[List[str]]` | `None` | Intent transformers barred from the session. |
+| `blacklisted_dialog_transformers` | `Optional[List[str]]` | `None` | Dialog transformers barred from the session. |
+| `blacklisted_tts_transformers` | `Optional[List[str]]` | `None` | TTS transformers barred from the session. |
 <!-- end generated -->
 
 `utterance_states` accepts the strings `"intent"` and `"response"` and converts them to `UtteranceState`.
