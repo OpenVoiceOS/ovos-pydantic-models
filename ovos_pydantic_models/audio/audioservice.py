@@ -99,14 +99,15 @@ class AudioServiceStopMessage(OpenVoiceOSMessage):
 
 class AudioPlayingTrackData(BaseModel):
     """Notification payload identifying the track that just started playing."""
-    track: str = Field(..., description="The URI of the track that is about to start playing.")
+    track: str = Field(..., description="The title or the URI of the track that starts: the value the audio backend reports, with no fixed form.")
 
 
 class AudioPlayingTrackMessage(OpenVoiceOSMessage):
     """Broadcast that a new audio track has started playing.
 
-    Emitted by `ovos-audio` each time the active backend advances to a new
-    URI. Useful for skills and GUI that display now-playing information.
+    Emitted by `ovos-audio` each time the active backend starts a track.
+    `track` is free-form text for display: some backends report a title,
+    others the URI.
     """
     message_type: str = "mycroft.audio.playing_track"
     data: AudioPlayingTrackData
@@ -410,4 +411,35 @@ class OvosAudioServiceListBackendsMessage(OpenVoiceOSMessage):
     OVOS-native alias for `AudioServiceListBackendsMessage`. See that class for full docs.
     """
     message_type: str = "ovos.audio.service.list_backends"
+    data: Dict[str, Any] = Field(default_factory=dict)
+
+
+# --- OVOS-namespace audio service events (PIPELINE-1 §9.6 / STOP-1 §5.3) ---
+
+class OvosAudioPlayingTrackMessage(OpenVoiceOSMessage):
+    """Emitted by ovos-audio when a new track starts in the OVOS audio namespace.
+
+    OVOS-namespace counterpart to ``mycroft.audio.playing_track``.
+    """
+    message_type: str = "ovos.audio.playing_track"
+    data: Dict[str, Any] = Field(default_factory=dict)
+
+
+class OvosAudioQueueEndMessage(OpenVoiceOSMessage):
+    """Emitted by ovos-audio when the entire track queue finishes.
+
+    OVOS-namespace counterpart to ``mycroft.audio.queue_end``.
+    """
+    message_type: str = "ovos.audio.queue_end"
+    data: Dict[str, Any] = Field(default_factory=dict)
+
+
+class OvosStopMessage(OpenVoiceOSMessage):
+    """Request all OVOS subsystems to stop their current activity.
+
+    OVOS-namespace stop broadcast (STOP-1 §5.3). ovos-audio halts both TTS
+    and playback; other services that subscribe to ``mycroft.stop`` also
+    listen here when ``legacy_namespace`` is disabled.
+    """
+    message_type: str = "ovos.stop"
     data: Dict[str, Any] = Field(default_factory=dict)

@@ -1,192 +1,81 @@
 # ovos-pydantic-models
 
-Typed Pydantic v2 models for every message that flows over the [OVOS MessageBus](https://github.com/OpenVoiceOS/ovos-messagebus).
+<!-- agent-hint
+covers: what the package is, installation, one example, the page list
+source: ovos_pydantic_models/, pyproject.toml
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/index.md
+-->
 
-This package is the authoritative, machine-readable specification of the OVOS MessageBus protocol. Each message type is represented as a Pydantic model with validated fields, making it suitable for type-checking, serialization, documentation generation, and integration testing.
+Typed [Pydantic](https://docs.pydantic.dev/) v2 models for the messages on the [OVOS messagebus](https://github.com/OpenVoiceOS/ovos-messagebus). A skill, a plugin or a test can build a message with checked fields, or validate a message that it receives.
 
-## Installation
+The models are beta and are not a stable API contract. They can differ from what a service puts on the bus. Check the producer before you depend on a model.
+
+## Install
 
 ```bash
-pip install ovos-pydantic-models
+uv pip install --prerelease=allow ovos-pydantic-models
 ```
 
-## Usage
+`--prerelease=allow` is necessary because the newest stable release does not have all the models that these pages describe. The OVOS-INTENT-4 registration models are one example.
+
+The package depends only on Pydantic 2.
+
+## Example
 
 ```python
-from ovos_pydantic_models import SpeakMessage, SpeakData
+from ovos_pydantic_models import SpeakData, SpeakMessage
 
-# Create a typed message
-msg = SpeakMessage(data=SpeakData(utterance="Hello, world!", lang="en-us"))
-print(msg.message_type)   # "speak"
-print(msg.model_dump())   # {"message_type": "speak", "data": {...}, "context": {...}}
+msg = SpeakMessage(data=SpeakData(utterance="Hello, world!"))
+print(msg.message_type)   # speak
+print(msg.data.expect_response)   # False
 
-# Roundtrip from dict (e.g. received over the bus)
-raw = {"message_type": "speak", "data": {"utterance": "Hello"}, "context": {}}
-restored = SpeakMessage.model_validate(raw)
-print(restored.data.utterance)   # "Hello"
+# A frame from the bus uses the key "type"
+frame = {"type": "speak", "data": {"utterance": "Hello"}, "context": {}}
+speak = SpeakMessage.model_validate({
+    "message_type": frame["type"],
+    "data": frame["data"],
+    "context": frame["context"],
+})
+print(speak.data.utterance)   # Hello
 ```
 
-```python
-from ovos_pydantic_models import RecognizerLoopUtteranceMessage, RecognizerLoopUtteranceData
+A model does not check the message type. Read [Use the models](docs/developer-guide.md) before you parse bus traffic.
 
-msg = RecognizerLoopUtteranceMessage(
-    data=RecognizerLoopUtteranceData(utterances=["play some jazz"], lang="en-us")
-)
-print(msg.message_type)   # "recognizer_loop:utterance"
-```
+## Documentation
 
-## Message Index
-
-Messages are organized by subsystem:
-
-### Audio / TTS
-
-| Message type | Class |
+| Page | What you get there |
 |---|---|
-| `speak` | `SpeakMessage` |
-| `mycroft.audio.service.play` | `AudioServicePlayMessage` |
-| `mycroft.audio.service.pause` | `AudioServicePauseMessage` |
-| `mycroft.audio.service.resume` | `AudioServiceResumeMessage` |
-| `mycroft.audio.service.stop` | `AudioServiceStopMessage` |
-| `mycroft.audio.queue` | `MycroftAudioQueueMessage` |
-| `ovos.languages.tts` | `OvosLanguagesTtsMessage` |
-| `ovos.languages.tts.response` | `OvosLanguagesTtsResponseMessage` |
+| [Index](docs/index.md) | The pages in reading order |
+| [Use the models](docs/developer-guide.md) | Build, send, receive and test messages |
+| [All messages](docs/messages.md) | Each message type, its class and its data fields |
+| [OVOS technical manual: core libraries](https://openvoiceos.github.io/beta-technical-manual/core-libraries/) | The place of this package among the OVOS core libraries |
 
-### Listener / STT
+A [browsable catalog](https://openvoiceos.github.io/ovos-pydantic-models/) of message classes is on GitHub Pages. `tools/generate_site.py` builds it.
 
-| Message type | Class |
-|---|---|
-| `recognizer_loop:utterance` | `RecognizerLoopUtteranceMessage` |
-| `recognizer_loop:wakeword` | `RecognizerLoopWakeWordMessage` |
-| `recognizer_loop:state.set` | `RecognizerLoopStateSetMessage` |
-| `recognizer_loop:state.get` | `RecognizerLoopStateGetMessage` |
-| `recognizer_loop:state.get.response` | `RecognizerLoopStateResponseMessage` |
-| `mycroft.mic.mute` | `MycroftMicMuteMessage` |
-| `mycroft.mic.listen` | `MycroftMicListenMessage` |
-| `ovos.languages.stt` | `OvosLanguagesSttMessage` |
-| `ovos.languages.stt.response` | `OvosLanguagesSttResponseMessage` |
-| `opm.ww.query` | `OpmWwQueryMessage` |
+## Related projects
 
-### Intent Pipeline
-
-| Message type | Class |
-|---|---|
-| `ovos.utterance.handled` | `OvosUtteranceHandledMessage` |
-| `ovos.utterance.cancelled` | `OvosUtteranceCancelledMessage` |
-| `complete_intent_failure` | `CompleteIntentFailureMessage` |
-| `add_context` | `AddContextMessage` |
-| `remove_context` | `RemoveContextMessage` |
-| `clear_context` | `ClearContextMessage` |
-| `intent.service.skills.activate` | `IntentServiceSkillsActivateMessage` |
-| `intent.service.skills.deactivate` | `IntentServiceSkillsDeactivateMessage` |
-| `skill.converse.pong` | `SkillConversePongMessage` |
-| `skill.converse.response` | `SkillConverseResponseMessage` |
-| `ovos.skills.fallback.register` | `OvosSkillsFallbackRegisterMessage` |
-| `ovos.skills.fallback.ping` | `OvosSkillsFallbackPingMessage` |
-| `ovos.skills.fallback.pong` | `OvosSkillsFallbackPongMessage` |
-| `stop:global` | `StopGlobalMessage` |
-| `stop:skill` | `StopSkillMessage` |
-| `mycroft.stop` | `MycroftStopMessage` |
-| `mycroft.skills.abort_question` | `MycroftSkillsAbortQuestionMessage` |
-| `mycroft.skills.abort_execution` | `MycroftSkillsAbortExecutionMessage` |
-
-### Skill Manager / Core
-
-| Message type | Class |
-|---|---|
-| `mycroft.ready` | `MycroftReadyMessage` |
-| `mycroft.skills.ready` | `MycroftSkillsReadyMessage` |
-| `mycroft.skills.is_ready` | `MycroftSkillsIsReadyMessage` |
-| `mycroft.skills.is_ready.response` | `MycroftSkillsIsReadyResponseMessage` |
-| `mycroft.skills.list` | `MycroftSkillsListMessage` |
-| `skillmanager.list` | `SkillManagerListMessage` |
-| `skillmanager.deactivate` | `SkillManagerDeactivateMessage` |
-| `mycroft.skills.error` | `MycroftSkillsErrorMessage` |
-| `skill.settings.change` | `SkillSettingsChangeMessage` |
-| `ovos.skills.settings_changed` | `OvosSkillsSettingsChangedMessage` |
-| `ovos.skills.install` | `OvosSkillsInstallMessage` |
-| `ovos.skills.install.failed` | `OvosSkillsInstallFailedMessage` |
-| `ovos.pip.install` | `OvosPipInstallMessage` |
-| `ovos.session.sync` | `OvosSessionSyncMessage` |
-| `ovos.session.update_default` | `OvosSessionUpdateDefaultMessage` |
-
-### OCP (Common Play)
-
-| Message type | Class |
-|---|---|
-| `ovos.common_play.query` | `OvosCommonPlayQueryMessage` |
-| `ovos.common_play.query.response` | `OvosCommonPlayQueryResponseMessage` |
-| `ovos.common_play.announce` | `OvosCommonPlayAnnounceMessage` |
-| `ovos.common_play.player.state` | `OvosCommonPlayPlayerStateMessage` |
-| `ovos.common_play.skills.detach` | `OvosCommonPlaySkillsDetachMessage` |
-| `ovos.common_play.register_keyword` | `OvosCommonPlayRegisterKeywordMessage` |
-| `ovos.common_play.skill.play` | `OvosCommonPlaySkillPlayMessage` |
-
-### Common Query
-
-| Message type | Class |
-|---|---|
-| `question:query` | `QuestionQueryMessage` |
-| `question:query.response` | `QuestionQueryResponseMessage` |
-
-### GUI / Homescreen
-
-| Message type | Class |
-|---|---|
-| `homescreen.manager.app` | `HomescreenManagerAppMessage` |
-
-## Key Types
-
-```python
-from ovos_pydantic_models import (
-    # Base
-    OpenVoiceOSMessage, MessageContext, Session,
-    # Enums
-    UtteranceState, ListeningState,
-    MediaType, PlaybackType, PlayerState, MediaState, MatchConfidence,
-    OcpMediaState,  # IntEnum 0-8 (Qt QMediaPlayer states)
-    FallbackMode, ConverseMode, CQSMatchLevel,
-    # Data models
-    MediaEntry, Playlist, PluginStream,
-)
-```
-
-## Module Structure
-
-```
-ovos_pydantic_models/
-  message.py          # OpenVoiceOSMessage base, MessageContext
-  session.py          # Session, UtteranceState, IntentContextManager
-  audio/
-    playback.py       # Speak, AudioService messages
-    ocp.py            # OcpMediaState (Qt IntEnum)
-    opm.py            # OPM TTS query/response messages
-  listener/
-    recognizer_loop.py
-    opm.py            # OPM STT/WW query messages
-  intents/
-    core.py           # context, utterance handled, intent get
-    converse.py       # converse protocol (canonical)
-    fallbacks.py      # fallback protocol (canonical)
-    stop.py           # stop messages
-  skills/
-    ocp.py            # OCP enums, MediaEntry, query messages
-    game.py           # game skill messages
-    common_query.py   # question:query protocol
-    converse.py       # re-exports from intents/converse.py
-    fallback.py       # re-exports from intents/fallbacks.py
-  core/
-    skill_manager.py  # skill lifecycle messages
-    skill_settings.py
-    skill_installer.py
-    session.py        # session sync messages
-  gui/
-    homescreen.py
-  phal/
-    connectivity.py
-    volume.py
-```
+- [ovos-messagebus](https://github.com/OpenVoiceOS/ovos-messagebus): the message bus service.
+- [ovos-bus-client](https://github.com/OpenVoiceOS/ovos-bus-client): the client library for the bus.
+- [ovos-audio](https://github.com/OpenVoiceOS/ovos-audio): the speech output and audio playback service.
+- [ovos-dinkum-listener](https://github.com/OpenVoiceOS/ovos-dinkum-listener): the wake word and speech-to-text service.
 
 ## License
 
-Apache 2.0 — see [LICENSE](LICENSE)
+Apache 2.0. See [LICENSE](LICENSE).
+
+---
+
+## Credits
+
+Developed by [TigreGótico](https://tigregotico.pt) for
+[OpenVoiceOS](https://openvoiceos.org).
+
+[![NGI0 Commons Fund](./ngi.png)](https://nlnet.nl/project/OpenVoiceOS)
+
+This project was funded through the [NGI0 Commons Fund](https://nlnet.nl/commonsfund),
+a fund established by [NLnet](https://nlnet.nl) with financial support from the
+European Commission's [Next Generation Internet](https://ngi.eu) programme, under
+the aegis of [DG Communications Networks, Content and Technology](https://commission.europa.eu/about-european-commission/departments-and-executive-agencies/communications-networks-content-and-technology_en)
+under grant agreement No [101135429](https://cordis.europa.eu/project/id/101135429).

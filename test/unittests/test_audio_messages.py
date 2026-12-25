@@ -10,6 +10,7 @@ from ovos_pydantic_models.audio.ocp import OcpMediaState, OvosCommonPlayMediaSta
 from ovos_pydantic_models.audio.audioservice import (
     AudioServicePlayData, AudioServicePlayMessage,
     AudioServiceSeekForwardData, AudioServiceSeekForwardMessage,
+    AudioPlayingTrackData, AudioPlayingTrackMessage,
 )
 from ovos_pydantic_models.audio.opm import (
     OvosLanguagesTtsMessage, OvosLanguagesTtsReplyData, OvosLanguagesTtsResponseMessage,
@@ -98,6 +99,19 @@ class TestAudioServiceMessages:
         msg = AudioServicePlayMessage(data=data)
         restored = AudioServicePlayMessage.model_validate(msg.model_dump())
         assert restored.data.tracks == msg.data.tracks
+
+
+class TestAudioPlayingTrackMessage:
+    @pytest.mark.parametrize("track", ["Bohemian Rhapsody", "http://stream.url/live.mp3", "file:///song.mp3"])
+    def test_track_is_a_title_or_a_uri(self, track):
+        msg = AudioPlayingTrackMessage(data=AudioPlayingTrackData(track=track))
+        assert msg.message_type == "mycroft.audio.playing_track"
+        restored = AudioPlayingTrackMessage.model_validate(msg.model_dump())
+        assert restored.data.track == track
+
+    def test_track_required(self):
+        with pytest.raises(ValidationError):
+            AudioPlayingTrackData()
 
 
 class TestTtsLanguageMessages:
