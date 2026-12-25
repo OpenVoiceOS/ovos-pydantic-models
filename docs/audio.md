@@ -1,208 +1,61 @@
-# Audio Messages
+# Audio messages
 
-Messages produced and consumed by `ovos-audio` (the TTS and audio playback service).
+<!-- agent-hint
+covers: speak, audio queue, sounds, audio service, plugin queries
+source: ovos_pydantic_models/audio/
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/ocp.md
+-->
 
-> **Note:** OCP/Common Play messages (media queries, playback control, player state) are documented separately in [ocp.md](ocp.md).
+These messages ask for speech output, control audio playback and query audio plugins.
 
----
+## Speech and sounds
 
-## TTS — Speak
-
-### `speak`
-
-The primary TTS request. Emitted by skills, handled by `ovos-audio`.
-
-```python
-from ovos_pydantic_models.audio.playback import SpeakData, SpeakMessage
-
-msg = SpeakMessage(data=SpeakData(utterance="Hello, world!", lang="en-us"))
-```
-
-**`SpeakData`**
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `utterance` | `str` | required | Text to synthesize and speak |
-| `expect_response` | `bool` | `False` | If `True`, listener activates after speech completes |
-| `meta` | `dict` | `{}` | Optional metadata (e.g. `{"skill": "skill_id"}`) |
-
-### `speak:b64_audio`
-
-Request base64-encoded audio without playing it (useful for remote TTS clients).
-
-**`SpeakB64AudioData`**
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `utterance` | `str` | required | Text to synthesize |
-| `listen` | `bool` | `False` | Whether listener should activate after |
-
-### `speak:b64_audio.response`
-
-**`SpeakB64AudioReplyData`**
-
-| Field | Type | Required | Description |
-|---|---|---|---|
-| `audio` | `str` | yes | Base64-encoded audio |
-| `listen` | `bool` | yes | From original request |
-| `tts_id` | `str` | yes | TTS plugin ID that synthesized |
-| `utterance` | `str` | yes | Original text |
-
----
-
-## Audio Queue / Play
-
-### `mycroft.audio.queue`
-
-Queue a pre-synthesized audio chunk for playback.
+| Class | Topic | Data to know |
+|---|---|---|
+| `SpeakMessage` | `speak` | `utterance` is required. `expect_response` asks the listener to record a reply. |
+| `SpeakB64AudioMessage` | `speak:b64_audio` | Ask for synthesized audio without playback. |
+| `SpeakB64AudioResponseMessage` | `speak:b64_audio.response` | `audio`, `listen`, `tts_id` and `utterance` are all required. |
+| `MycroftAudioQueueMessage` | `mycroft.audio.queue` | Give `uri`, `binary_data` or `filename`. |
+| `MycroftAudioPlaySoundMessage` | `mycroft.audio.play_sound` | Give `uri` or `binary_data`. |
 
 ```python
-from ovos_pydantic_models.audio.playback import MycroftAudioQueueData, MycroftAudioQueueMessage
+from ovos_pydantic_models import MycroftAudioQueueData, MycroftAudioQueueMessage
 
 msg = MycroftAudioQueueMessage(
-    data=MycroftAudioQueueData(uri="file:///tmp/tts_output.wav")
-)
+    data=MycroftAudioQueueData(uri="file:///tmp/tts_output.wav"))
 ```
 
-**`MycroftAudioQueueData`** — one of `uri`, `filename`, or `binary_data` is required.
+`MycroftSpeechStopMessage` and `MycroftAudioSpeechStopMessage` have the same topic, `mycroft.audio.speech.stop`. The second class has a `skill_id` field in its data.
 
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `uri` | `str \| None` | `None` | URI to audio file |
-| `filename` | `str \| None` | `None` | Deprecated — use `uri` |
-| `binary_data` | `str \| None` | `None` | Hex-encoded audio bytes |
-| `audio_ext` | `str \| None` | `None` | Extension for binary data (e.g. `"wav"`) |
+## Audio service
 
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `viseme` | `list \| None` | `None` | `(timestamp, viseme)` pairs for mouth animation |
-| `listen` | `bool` | `False` | Activate listener after playback |
+For each audio service command the package has a `mycroft.audio.service.*` class and an `ovos.audio.service.*` class. The two classes of a command have the same payload type.
 
-### `mycroft.audio.play_sound`
+| Command | Classes |
+|---|---|
+| Play | `AudioServicePlayMessage` is `mycroft.audio.service.play`, `OvosAudioServicePlayMessage` is `ovos.audio.service.play` |
+| Stop | `AudioServiceStopMessage` is `mycroft.audio.service.stop`, `OvosAudioServiceStopMessage` is `ovos.audio.service.stop` |
 
-Play a sound immediately (bypasses queue).
-
-**`MycroftAudioPlaySoundData`** — one of `uri` or `binary_data` is required.
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `uri` | `str \| None` | `None` | URI to audio file |
-| `binary_data` | `str \| None` | `None` | Hex-encoded audio bytes |
-| `audio_ext` | `str \| None` | `None` | Extension for binary data |
-| `force_unmute` | `bool` | `False` | Ensure volume is not muted |
-
----
-
-## Speech Status
-
-| Message type | Class | Description |
-|---|---|---|
-| `mycroft.audio.speech.stop` | `MycroftSpeechStopMessage` | Stop current TTS speech |
-| `mycroft.audio.speak.status` | `MycroftAudioSpeakStatusMessage` | Request speaking status |
-| `mycroft.audio.is_speaking` | `MycroftAudioIsSpeakingMessage` | Reply: `speaking: bool` |
-
----
-
-## Audio Service Control ↩ legacy
-
-> The `mycroft.audio.service.*` namespace is the **legacy** audio service backend (e.g. `mopidy`, VLC). It is being superseded by OCP (`ovos-media`) for media playback. New skills should use the OCP query protocol instead.
+The response classes of the queries exist only under the `mycroft` prefix.
 
 ```python
-from ovos_pydantic_models.audio.audioservice import (
-    AudioServicePlayData, AudioServicePlayMessage,
-    AudioServicePauseMessage, AudioServiceResumeMessage,
-    AudioServiceStopMessage,
-)
+from ovos_pydantic_models import AudioServicePlayData, AudioServicePlayMessage
+
+msg = AudioServicePlayMessage(
+    data=AudioServicePlayData(tracks=["https://example.com/song.mp3"]))
 ```
 
-| Message type | Class | Has data? |
-|---|---|---|
-| `mycroft.audio.service.play` | `AudioServicePlayMessage` | yes |
-| `mycroft.audio.service.pause` | `AudioServicePauseMessage` | no |
-| `mycroft.audio.service.resume` | `AudioServiceResumeMessage` | no |
-| `mycroft.audio.service.stop` | `AudioServiceStopMessage` | no |
+The `track` field of `AudioPlayingTrackData` is free text. An audio backend reports a title or a URI.
 
-| Message type | Class | Has data? |
-|---|---|---|
-| `mycroft.audio.service.next` | `AudioServiceNextMessage` | no |
-| `mycroft.audio.service.prev` | `AudioServicePrevMessage` | no |
-| `mycroft.audio.service.seek_forward` | `AudioServiceSeekForwardMessage` | no |
-| `mycroft.audio.service.seek_backward` | `AudioServiceSeekBackwardMessage` | no |
+## Video and web services
 
-| Message type | Class | Has data? |
-|---|---|---|
-| `mycroft.audio.service.track_info` | `AudioServiceTrackInfoMessage` | no |
-| `ovos.audio.service.play` | `OvosAudioServicePlayMessage` | yes |
-| `ovos.audio.service.pause` | `OvosAudioServicePauseMessage` | no |
-| `ovos.audio.service.resume` | `OvosAudioServiceResumeMessage` | no |
+The modules `audio.video_service` and `audio.web_service` model the `ovos.video.service.*` and `ovos.web.service.*` topics. The catalog marks both modules as beta.
 
-| Message type | Class | Has data? |
-|---|---|---|
-| `ovos.audio.service.stop` | `OvosAudioServiceStopMessage` | no |
-| `ovos.audio.service.next` | `OvosAudioServiceNextMessage` | no |
-| `ovos.audio.service.prev` | `OvosAudioServicePrevMessage` | no |
+## Plugin queries
 
-**`AudioServicePlayData`**
-
-| Field | Type | Default | Description |
-|---|---|---|---|
-| `tracks` | `list` | `[]` | Track URIs or dict entries to play |
-| `utterance` | `str` | `""` | Original utterance that triggered playback |
-| `repeat` | `bool` | `False` | Loop playback |
+The module `audio.opm` has the queries for TTS, audio backend and G2P plugins. The listener queries are on the [Listener](listener.md) page.
 
 ---
-
-## OCP Audio Layer
-
-The `audio.ocp` module contains the low-level audio state signals used internally by the OCP player. These complement the higher-level OCP protocol (see [ocp.md](ocp.md)).
-
-```python
-from ovos_pydantic_models.audio.ocp import OcpMediaState
-```
-
-`OcpMediaState` is an `IntEnum` matching Qt's `QMediaPlayer::MediaStatus` constants:
-
-| Value | Int |
-|---|---|
-| `UNKNOWN` | 0 |
-| `NO_MEDIA` | 1 |
-| `LOADING_MEDIA` | 2 |
-| `LOADED_MEDIA` | 3 |
-
-| Value | Int |
-|---|---|
-| `STALLED_MEDIA` | 4 |
-| `BUFFERING_MEDIA` | 5 |
-| `BUFFERED_MEDIA` | 6 |
-| `END_OF_MEDIA` | 7 |
-
-| Value | Int |
-|---|---|
-| `INVALID_MEDIA` | 8 |
-
-> Distinct from `skills/ocp.py::MediaState` (str Enum for OCP player state: `PLAYING`, `PAUSED`, etc.). See [ocp.md](ocp.md).
-
----
-
-## OPM (Plugin Manager) TTS Queries
-
-```python
-from ovos_pydantic_models.audio.opm import (
-    OvosLanguagesTtsMessage,
-    OvosLanguagesTtsReplyData,
-    OvosLanguagesTtsResponseMessage,
-)
-
-request = OvosLanguagesTtsMessage()
-reply = OvosLanguagesTtsResponseMessage(
-    data=OvosLanguagesTtsReplyData(langs=["en-us", "de-de", "es-es"])
-)
-```
-
-| Message type | Class |
-|---|---|
-| `ovos.languages.tts` | `OvosLanguagesTtsMessage` |
-| `ovos.languages.tts.response` | `OvosLanguagesTtsResponseMessage` |
-
----
-[← Listener](listener.md) · [Home](index.md) · [OCP →](ocp.md)
+[← OCP](ocp.md) · [Home](index.md) · [Listener →](listener.md)

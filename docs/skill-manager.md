@@ -1,229 +1,73 @@
-# Skill Manager Messages
+# Skill manager messages
 
-Messages related to skill lifecycle management, settings, runtime installation, and session synchronization.
+<!-- agent-hint
+covers: skill lifecycle, handler events, detach, installer, settings, session sync, scheduler, configuration
+source: ovos_pydantic_models/core/, ovos_pydantic_models/skills/__init__.py
+generated: no
+verify: python3 docs/check_examples.py
+see: docs/messages.md
+-->
 
-## System Readiness
+These messages manage skills, their settings, package installation, the default session and the configuration.
 
-| Message type | Class | Description |
-|---|---|---|
-| `mycroft.ready` | `MycroftReadyMessage` | All core services are up and ready |
-| `mycroft.skills.is_ready` | `MycroftSkillsIsReadyMessage` | Query whether the skills service is ready |
-| `mycroft.skills.is_ready.response` | `MycroftSkillsIsReadyResponseMessage` | Reply: `status: bool` |
-| `mycroft.skills.ready` | `MycroftSkillsReadyMessage` | Skills service has finished loading |
+## Skill lifecycle
 
-| Message type | Class | Description |
-|---|---|---|
-| `mycroft.skills.initialized` | `MycroftSkillsInitializedMessage` | Skills service initialized (before training) |
-| `mycroft.skills.error` | `MycroftSkillsErrorMessage` | Skills failed to load completely |
+The module `core.skill_manager` has the readiness, list, activation and training messages. A `skillmanager.activate` request accepts a skill ID or `"all"`.
 
 ```python
-from ovos_pydantic_models.core.skill_manager import (
-    MycroftReadyMessage,
-    MycroftSkillsIsReadyMessage, MycroftSkillsIsReadyReplyData, MycroftSkillsIsReadyResponseMessage,
-    MycroftSkillsReadyMessage, MycroftSkillsInitializedMessage,
-    MycroftSkillsErrorData, MycroftSkillsErrorMessage,
-)
+from ovos_pydantic_models import SkillManagerActivateData, SkillManagerActivateMessage
 
-# Check if skills are ready
-request = MycroftSkillsIsReadyMessage()
-reply = MycroftSkillsIsReadyResponseMessage(
-    data=MycroftSkillsIsReadyReplyData(status=True)
-)
-
-# Skills failed to fully load (e.g. some internet-only skills skipped)
-error = MycroftSkillsErrorMessage(
-    data=MycroftSkillsErrorData(
-        internet_loaded=False,
-        network_loaded=True,
-        error="Some internet-only skills failed to load",
-    )
-)
+msg = SkillManagerActivateMessage(data=SkillManagerActivateData(skill="all"))
 ```
 
-**`MycroftSkillsErrorData`**
+## Two classes with one name
 
-| Field | Type | Description |
+The top-level import gives the class of `core.skill_manager` for these names.
+
+| Name | Top-level class | Other class |
 |---|---|---|
-| `internet_loaded` | `bool` | Internet-dependent skills were loaded |
-| `network_loaded` | `bool` | Network-dependent skills were loaded |
-| `error` | `str \| None` | Error description |
+| `DetachIntentData` | requires `skill_id` | `intents.adapt` requires `intent_name` |
+| `MycroftSkillHandlerStartData` | requires `name` | `skills` requires `handler` and `skill_id` |
 
----
-
-## Skill List
-
-| Message type | Class | Description |
-|---|---|---|
-| `skillmanager.list` | `SkillManagerListMessage` | Request list of all loaded skills |
-| `mycroft.skills.list` | `MycroftSkillsListMessage` | Reply: dict keyed by skill_id |
-
-**`MycroftSkillsListData`**: open model, keys are skill IDs, values are dicts:
+The Adapt pipeline plugin reads `intent_name` from a `detach_intent` message. For that message, import from `intents.adapt`:
 
 ```python
-# example data payload
-{
-    "skill-weather.mycroft": {"active": True, "id": "skill-weather.mycroft"},
-    "skill-timer.mycroft": {"active": False, "id": "skill-timer.mycroft"},
-}
+from ovos_pydantic_models.intents.adapt import DetachIntentData, DetachIntentMessage
+
+msg = DetachIntentMessage(data=DetachIntentData(intent_name="my-skill:Hello"))
 ```
 
----
+## Package installer
 
-## Skill Activation / Deactivation
-
-| Message type | Class | Key field |
+| Class | Topic | Data to know |
 |---|---|---|
-| `mycroft.skills.activate` | `MycroftSkillsActivateMessage` | `skill_id` |
-| `mycroft.skills.deactivate` | `MycroftSkillsDeactivateMessage` | `skill_id` |
-| `skillmanager.activate` | `SkillManagerActivateMessage` | `skill` (ID or `"all"`) |
-| `skillmanager.activate.response` | `SkillManagerActivateResponseMessage` | optional error data |
+| `OvosSkillsInstallMessage` | `ovos.skills.install` | `url` |
+| `OvosSkillsUninstallMessage` | `ovos.skills.uninstall` | `skill_id` or `package_name` |
+| `OvosPipInstallMessage` | `ovos.pip.install` | `packages` |
+| `OvosPipUninstallMessage` | `ovos.pip.uninstall` | `packages` |
 
-| Message type | Class | Key field |
-|---|---|---|
-| `skillmanager.deactivate` | `SkillManagerDeactivateMessage` | `skill` |
-| `skillmanager.deactivate.response` | `SkillManagerDeactivateResponseMessage` | optional error data |
-| `skillmanager.keep` | `SkillManagerKeepMessage` | `skill` (keep this, deactivate all others) |
-| `skillmanager.keep.response` | `SkillManagerKeepResponseMessage` | optional error data |
-
----
-
-## Intent Training
-
-| Message type | Class | Description |
-|---|---|---|
-| `mycroft.skills.train` | `MycroftSkillsTrainMessage` | Request intent re-training |
-| `mycroft.skills.trained` | `MycroftSkillsTrainedMessage` | Reply: `error \| None` |
-
----
-
-## Skill Settings
+Each request has a `.complete` and a `.failed` message. The `error` field of a failure is an `InstallError`. A failed skill removal also accepts a free string.
 
 ```python
-from ovos_pydantic_models.core.skill_settings import (
-    SkillSettingsChangeData, SkillSettingsChangeMessage,
-    SkillSettingsUpdatedData, SkillSettingsUpdatedMessage,
-    OvosSkillsSettingsChangedData, OvosSkillsSettingsChangedMessage,
-)
+from ovos_pydantic_models import OvosPipInstallData, OvosPipInstallMessage
+
+msg = OvosPipInstallMessage(data=OvosPipInstallData(packages=["requests"]))
 ```
 
-| Message type | Class | Description |
-|---|---|---|
-| `skill.settings.change` | `SkillSettingsChangeMessage` | Settings values have changed |
-| `skill.settings.updated` | `SkillSettingsUpdatedMessage` | Settings have been persisted |
-| `ovos.skills.settings_changed` | `OvosSkillsSettingsChangedMessage` | The skill's `settings.json` file changed on disk |
+## Skill settings
 
-**`SkillSettingsChangeData`**
-
-| Field | Type | Description |
-|---|---|---|
-| `skill_id` | `str` | Owning skill |
-| `settings` | `dict` | New settings values |
-
-```python
-from ovos_pydantic_models.core.skill_settings import SkillSettingsChangeData, SkillSettingsChangeMessage
-
-msg = SkillSettingsChangeMessage(
-    data=SkillSettingsChangeData(
-        skill_id="skill-weather.mycroft",
-        settings={"units": "metric", "location": "London"},
-    )
-)
-```
-
----
-
-## Runtime Skill Installer
-
-```python
-from ovos_pydantic_models.core.skill_installer import (
-    InstallError,
-    OvosSkillsInstallData, OvosSkillsInstallMessage,
-    OvosSkillsInstallCompleteMessage,
-    OvosSkillsInstallFailedData, OvosSkillsInstallFailedMessage,
-    OvosSkillsUninstallData, OvosSkillsUninstallMessage,
-    OvosSkillsUninstallCompleteMessage,
-    OvosSkillsUninstallFailedData, OvosSkillsUninstallFailedMessage,
-    OvosPipInstallData, OvosPipInstallMessage,
-    OvosPipInstallCompleteMessage,
-    OvosPipInstallFailedData, OvosPipInstallFailedMessage,
-    OvosPipUninstallData, OvosPipUninstallMessage,
-    OvosPipUninstallCompleteMessage,
-    OvosPipUninstallFailedData, OvosPipUninstallFailedMessage,
-)
-```
-
-**`InstallError`** (str Enum)
-
-| Value | String |
+| Class | Topic |
 |---|---|
-| `DISABLED` | `"pip disabled in mycroft.conf"` |
-| `PIP_ERROR` | `"error in pip subprocess"` |
-| `BAD_URL` | `"skill url validation failed"` |
-| `NO_PKGS` | `"no packages to install"` |
+| `SkillSettingsChangeMessage` | `skill.settings.change` |
+| `SkillSettingsUpdatedMessage` | `skill.settings.updated` |
+| `OvosSkillsSettingsChangedMessage` | `ovos.skills.settings_changed` |
+| `MycroftSkillsSettingsChangedMessage` | `mycroft.skills.settings.changed` |
 
-### Skill Install / Uninstall
+## Session, scheduler and configuration
 
-| Message type | Class | Key field |
-|---|---|---|
-| `ovos.skills.install` | `OvosSkillsInstallMessage` | `url: str` (GitHub URL) |
-| `ovos.skills.install.complete` | `OvosSkillsInstallCompleteMessage` | n/a |
-| `ovos.skills.install.failed` | `OvosSkillsInstallFailedMessage` | `error: InstallError` |
-| `ovos.skills.uninstall` | `OvosSkillsUninstallMessage` | `skill_id \| package_name` |
-
-| Message type | Class | Key field |
-|---|---|---|
-| `ovos.skills.uninstall.complete` | `OvosSkillsUninstallCompleteMessage` | n/a |
-| `ovos.skills.uninstall.failed` | `OvosSkillsUninstallFailedMessage` | `error: InstallError \| str` |
-
-### Pip Install / Uninstall
-
-| Message type | Class | Key field |
-|---|---|---|
-| `ovos.pip.install` | `OvosPipInstallMessage` | `packages: list[str]` |
-| `ovos.pip.install.complete` | `OvosPipInstallCompleteMessage` | n/a |
-| `ovos.pip.install.failed` | `OvosPipInstallFailedMessage` | `error: InstallError` |
-| `ovos.pip.uninstall` | `OvosPipUninstallMessage` | `packages: list[str]` |
-
-| Message type | Class | Key field |
-|---|---|---|
-| `ovos.pip.uninstall.complete` | `OvosPipUninstallCompleteMessage` | n/a |
-| `ovos.pip.uninstall.failed` | `OvosPipUninstallFailedMessage` | `error: InstallError` |
-
-```python
-from ovos_pydantic_models.core.skill_installer import OvosPipInstallData, OvosPipInstallMessage
-
-msg = OvosPipInstallMessage(
-    data=OvosPipInstallData(packages=["requests", "beautifulsoup4"])
-)
-```
+- `OvosSessionUpdateDefaultData` is a subclass of `Session`, so the whole session is the payload of `ovos.session.update_default`.
+- The module `core.scheduler` has the `mycroft.scheduler.*` messages. It also has `SchedulerUpdateEventLegacyMessage` for `mycroft.schedule.update_event`.
+- The module `core.configuration` has the configuration patch, language output and IP location messages.
 
 ---
-
-## Session Synchronization
-
-```python
-from ovos_pydantic_models.core.session import (
-    OvosSessionSyncMessage,
-    OvosSessionUpdateDefaultData, OvosSessionUpdateDefaultMessage,
-)
-```
-
-| Message type | Class | Description |
-|---|---|---|
-| `ovos.session.sync` | `OvosSessionSyncMessage` | Request the current default session |
-| `ovos.session.update_default` | `OvosSessionUpdateDefaultMessage` | Broadcast updated default session |
-
-`OvosSessionUpdateDefaultData` is a `Session` subclass. The full session model is the data payload.
-
-```python
-from ovos_pydantic_models.session import Session
-from ovos_pydantic_models.core.session import OvosSessionUpdateDefaultData, OvosSessionUpdateDefaultMessage
-
-session = Session(session_id="default", lang="es-es")
-msg = OvosSessionUpdateDefaultMessage(data=OvosSessionUpdateDefaultData(**session.model_dump()))
-```
-
-See [message-base.md](message-base.md) for the full `Session` field reference.
-
----
-[← Intent pipeline](intent-pipeline.md) · [Home](index.md) · [Missing messages →](missing-messages.md)
+[← Listener](listener.md) · [Home](index.md) · [All messages →](messages.md)
