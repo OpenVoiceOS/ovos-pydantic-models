@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.3.3a2](https://github.com/OpenVoiceOS/ovos-pydantic-models/tree/0.3.3a2) (2026-12-25)
+
+[Full Changelog](https://github.com/OpenVoiceOS/ovos-pydantic-models/compare/0.3.3a1...0.3.3a2)
+
+**Merged pull requests:**
+
+- docs: rewrite the README and add a docs folder [\#55](https://github.com/OpenVoiceOS/ovos-pydantic-models/pull/55) ([openvoiceos-bot](https://github.com/openvoiceos-bot))
+
 ## [0.3.3a1](https://github.com/OpenVoiceOS/ovos-pydantic-models/tree/0.3.3a1) (2026-12-22)
 
 [Full Changelog](https://github.com/OpenVoiceOS/ovos-pydantic-models/compare/0.3.2a4...0.3.3a1)
